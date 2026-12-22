@@ -24,7 +24,7 @@ import { useDispatch, useSelector } from "react-redux";
 
 
 
-const IMAGE_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ? process.env.NEXT_PUBLIC_API_BASE_URL.replace(/\/$/, "") : "https://api.jaibabajicab.com";
+const IMAGE_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ? process.env.NEXT_PUBLIC_API_BASE_URL.replace(/\/$/, "") : "https://api.service.rodyaan.com";
 
 // const getImageUrl = (path, fallback) => {
 //   if (!path || path.includes("undefined")) return fallback;
@@ -260,7 +260,7 @@ const isDocsValid = Object.keys(driverDocs).length === 5;
 
     const fullUrl = imgUrl.startsWith("http")
       ? imgUrl
-      : `https://api.jaibabajicab.com${imgUrl}`;
+      : `${IMAGE_BASE_URL}${imgUrl}`;
 
     setPreviewImg(fullUrl);
     setImgOpen(true);

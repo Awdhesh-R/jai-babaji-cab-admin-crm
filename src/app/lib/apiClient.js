@@ -4,7 +4,7 @@ import Cookies from "js-cookie";
 import { jwtDecode } from "jwt-decode";
 
 const BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL || "https://api.jaibabajicab.com";
+  process.env.NEXT_PUBLIC_API_BASE_URL || "https://api.service.rodyaan.com";
 // const BASE_URL = "https://api.jaibabajicab.com/admin"
 
 export const apiClient = async (

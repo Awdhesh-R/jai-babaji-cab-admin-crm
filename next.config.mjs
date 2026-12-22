@@ -6,6 +6,11 @@ const nextConfig = {
     remotePatterns: [
       {
         protocol: "https",
+        hostname: "api.service.rodyaan.com",
+        pathname: "/**",
+      },
+      {
+        protocol: "https",
         hostname: "api.rodyaan.com",
         pathname: "/**",
       },

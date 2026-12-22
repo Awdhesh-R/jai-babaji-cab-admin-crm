@@ -346,16 +346,14 @@ ${
 
 // Contact number
 
-// 9297924243
+// 8271087977
 
 // Driver Route Location: ${mapUrl}
 
 // Group 2 :- https://chat.whatsapp.com/IkeFzUzaL7IAYqh1Bwmao3?mode=hqrt2
 // `;
 
-const message = ` 
-
-*BOOKING BOOKING*
+const message = `*BOOKING BOOKING*
 
 *Date:* *${formattedDate}*
 
@@ -370,20 +368,12 @@ const message = `
 *Vehicle:* *${cabType} (one way)*
 
 *Contact number*
-*9297924243*
+*8271087977*
 
-https://www.jaibabajicab.com
+https://www.rodyaan.com
 
 *Pickup & Drop Location :👇*
- ${mapUrl}
-
-Group 2 :- https://chat.whatsapp.com/IkeFzUzaL7IAYqh1Bwmao3?mode=hqrt2
-
-*Note:* *AC चलाना अनिवार्य है।*
-
-*यह बुकिंग विशेष रूप से उन ड्राइवर भाइयों के लिए है,*
-*जो वापसी में खाली जा रहे हैं या विपरीत दिशा में उनकी पहले से बुकिंग है।*
-`;
+ ${mapUrl}`;
 
 
                         

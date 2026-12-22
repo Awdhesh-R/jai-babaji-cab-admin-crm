@@ -34,7 +34,7 @@ const CityDetails = ({ clusters, globalFareList, ride_type }) => {
     const [editingService, setEditingService] = useState(null); // Track which service is being edited
     const [editedValues, setEditedValues] = useState({}); // Store edited values
 
-    //For both Rental and one-way
+    //For both Rental and one-way cab
     const [isOn, setIsOn] = useState(clusters?.is_cluster === "yes");
     // For Rental
     const [packageList, setPackageList] = useState([]);
