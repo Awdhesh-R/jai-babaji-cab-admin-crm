@@ -22,8 +22,8 @@ import TripOverview from "../ridesManagement/details/TripOverview";
 import { ACTIVE_RIDE_STATUSES } from "@/helpers/constant";
 import AddRemarksSection from "./AddRemarksSection";
 import { apiClient } from "@/app/lib/apiClient";
-import polyline from "@mapbox/polyline";
 import moment from "moment";
+import LiveRideMap from "./LiveRideMap";
 import { toast } from "react-toastify";
 import Switch from "@mui/material/Switch";
 import Button from "@mui/material/Button";
@@ -329,223 +329,132 @@ const RideDetailsPage = ({
   const [showModal, setShowModal] = useState(false);
   const [distance, setDistance] = useState();
   const [time, setTime] = useState();
+  const [liveCabData, setLiveCabData] = useState(null);
+  const [liveCabCoords, setLiveCabCoords] = useState(null);
   const [lastUpdated, setLastUpdated] = useState("9 mins ago");
-  const handleRefresh = () => {
-    fetchCabById().finally(() => {});
-  };
 
-  function getBounds(coords) {
-    let minLat = Infinity,
-      maxLat = -Infinity;
-    let minLng = Infinity,
-      maxLng = -Infinity;
-
-    coords.forEach(([lng, lat]) => {
-      if (lat < minLat) minLat = lat;
-      if (lat > maxLat) maxLat = lat;
-      if (lng < minLng) minLng = lng;
-      if (lng > maxLng) maxLng = lng;
-    });
-
-    return { minLat, maxLat, minLng, maxLng };
-  }
-  function getCenter(bounds) {
-    return [
-      (bounds.minLng + bounds.maxLng) / 2, // center lng
-      (bounds.minLat + bounds.maxLat) / 2, // center lat
-    ];
-  }
-
-  function getZoom(bounds, mapWidth, mapHeight) {
-    // rough formula based on latitude/longitude span
-    const WORLD_DIM = { height: 300, width: 1000 };
-    const ZOOM_MAX = 20;
-
-    function latRad(lat) {
-      const sin = Math.sin((lat * Math.PI) / 180);
-      const radX2 = Math.log((1 + sin) / (1 - sin)) / 2;
-      return Math.max(Math.min(radX2, Math.PI), -Math.PI) / 2;
-    }
-
-    function zoom(mapPx, worldPx, fraction) {
-      return Math.floor(Math.log(mapPx / worldPx / fraction) / Math.LN2);
-    }
-
-    const latFraction =
-      (latRad(bounds.maxLat) - latRad(bounds.minLat)) / Math.PI;
-    const lngDiff = bounds.maxLng - bounds.minLng;
-    const lngFraction = (lngDiff < 0 ? lngDiff + 360 : lngDiff) / 360;
-
-    const latZoom = zoom(mapHeight, WORLD_DIM.height, latFraction);
-    const lngZoom = zoom(mapWidth, WORLD_DIM.width, lngFraction);
-
-    return Math.min(latZoom, lngZoom, ZOOM_MAX);
-  }
-
-  const handleMapInit = async (cab = null, coordinates = null) => {
-    import("olamaps-web-sdk").then((module) => {
-      const { OlaMaps } = module;
-      const olaMaps = new OlaMaps({
-        apiKey: [
-          process.env.OLA_KEY || "YM0VARVFQ9OS7T3ANBHY",
-        ],
-        style:
-          "https://api.olamaps.io/tiles/vector/v1/styles/default-light-standard/style.json",
-      });
-      const map = olaMaps.init({
-        container: "map",
-        center:
-          coordinates?.sort().reverse() ||
-          rideDetails?.booking_source_coordinates?.coordinates.sort().reverse(),
-        zoom: 15,
-        mode: "2d",
-        width: "100%",
-      });
-      if (cab) {
-        var customMarker = document.createElement("div");
-        customMarker.classList.add("customMarkerClass");
-        customMarker.style.width = "20% !important";
-        customMarker.style.height = "20% !important";
-        customMarker.id = cab.id;
-        customMarker.innerHTML = `<img src="/images/car_icon.svg" alt="Cab Icon" style="width: 100%; height: 100%;">`;
-        customMarker.title = `Cab Number: ${
-          cab.cab_reg || cab.registration_no
-        }\nStatus: ${cab.cab_status || "N/A"}`;
-      }
-
-      let olaResponse = null;
-      let polylineStr = "";
-      let src =
-        coordinates?.sort() ||
-        rideDetails?.booking_source_coordinates?.coordinates.sort();
-      let dest =
-        rideDetails?.booking_destination_coordinates?.coordinates.sort();
-      if (
-        rideDetails?.status?.toLowerCase() === "arrived" ||
-        rideDetails?.status.toLowerCase() === "started"
-      ) {
-        dest = rideDetails?.booking_destination_coordinates?.coordinates.sort();
-      } else if (
-        rideDetails?.status?.toLowerCase() !== "completed" &&
-        rideDetails?.status?.toLowerCase() !== "cancelled"
-      ) {
-        dest = rideDetails?.booking_source_coordinates?.coordinates.sort();
-      }
-
-      if (coordinates) {
-        const car_marker = olaMaps
-          .addMarker({ element: customMarker })
-          .setLngLat(coordinates.sort().reverse())
-          .addTo(map);
-      }
-      const source_marker = olaMaps
-        .addMarker({ color: "black" })
-        .setLngLat(
-          rideDetails?.booking_source_coordinates?.coordinates.sort().reverse()
-        )
-        .addTo(map);
-      const dest_marker = olaMaps
-        .addMarker({ color: "red" })
-        .setLngLat(dest.sort().reverse())
-        .addTo(map);
-      map.on("load", async () => {
-        console.log(src, dest);
-        if (
-          rideDetails?.status.toLowerCase() !== "completed" &&
-          rideDetails?.status.toLowerCase() !== "cancelled" &&
-          cabServiceData?.cabDetails?.cab_id
-        ) {
-          const res = await apiClient(
-            "GET",
-            "https://api.olamaps.io/routing/v1/distanceMatrix/basic",
-            {
-              origins: [...src].sort().join(),
-              destinations: [...dest].sort().join(),
-              api_key:
-                process.env.OLA_KEY ||
-                "YM0VARVFQ9OS7T3ANBHY",
-            },
-            null,
-            false,
-            true
-          );
-          if (res?.status?.toLowerCase() === "success") {
-            console.log(res);
-            const bounds = getBounds([src, dest]);
-            const center = getCenter(bounds);
-            const zoom = getZoom(bounds, 1000, 250); // pass your map div width/height in px
-
-            map.setCenter({ lat: center[1], lng: center[0] });
-            map.setZoom(zoom);
-
-            polylineStr = res.rows[0].elements[0].polyline;
-            olaResponse = res.rows[0].elements[0];
-            const dist = olaResponse?.distance
-              ? parseFloat(olaResponse.distance) / 1000
-              : 0;
-            const time = olaResponse?.duration
-              ? parseFloat(olaResponse.duration) / (60 * 60)
-              : 0;
-            setDistance(dist);
-            setTime(time);
-            const coords = polyline.decode(polylineStr); // [[lat, lng], ...]
-            console.log(coords);
-            const path = coords.map(([lat, lng]) => [lng, lat]);
-            map.addSource("route", {
-              type: "geojson",
-              data: {
-                type: "Feature",
-                properties: {},
-                geometry: {
-                  type: "LineString",
-                  coordinates: path,
-                },
-              },
-            });
-            map.addLayer({
-              id: "route",
-              type: "line",
-              source: "route",
-              layout: { "line-join": "round", "line-cap": "round" },
-              paint: {
-                "line-color": "black",
-                "line-width": 3,
-              },
-            });
-          }
-        }
-      });
-    });
-  };
+  const handleRouteMetrics = useCallback((distKm, timeHrs) => {
+    setDistance(distKm);
+    setTime(timeHrs);
+  }, []);
 
   const fetchCabById = useCallback(async () => {
     const cab_id = cabServiceData?.cabDetails?.cab_id;
-    const source = cabServiceData?.cabDetails?.cab_source?.toLowerCase();
+    const cab_reg = cabServiceData?.cabDetails?.cab_reg;
+    const source = (cabServiceData?.cabDetails?.cab_source || "")
+      .toLowerCase()
+      .trim();
+
+    if (!cab_id && !cab_reg) {
+      setLiveCabData(null);
+      setLiveCabCoords(null);
+      return;
+    }
+
+    const extractCoords = (cabObj) =>
+      cabObj?.cab_gps_data?.coordinates ||
+      cabObj?.cab_gps_data?.location?.coordinates ||
+      null;
+
     try {
-      let url = null;
-      if (source === "rodYaan") {
-        url = `/rb_cabs/rbCabsDetails/${cab_id}`;
-        const response = await apiClient("GET", url);
-        if (response.status || response.success) {
-          const cab = response.data;
-          const coordinates = response.data.cab_gps_data?.coordinates;
-          console.log(coordinates);
-          await handleMapInit(cab, coordinates);
+      let cab = null;
+      let coords = null;
+
+      if (source === "rodyaan" || source === "ry" || source === "owncabs") {
+        if (cab_id) {
+          const response = await apiClient(
+            "GET",
+            `/rb_cabs/rbCabsDetails/${cab_id}`
+          );
+          if (response?.status || response?.success) {
+            cab = response.data;
+            coords = extractCoords(cab);
+          }
+        }
+      } else if (
+        source === "operator" ||
+        source === "market" ||
+        source === "fleet"
+      ) {
+        if (cab_id) {
+          const response = await apiClient(
+            "GET",
+            `/fleet/CabDocumentsByoperator/${cab_id}`
+          );
+          if ((response?.status || response?.success) && response?.data) {
+            cab = response.data.cabDetails || response.data;
+            coords = extractCoords(cab);
+          }
+        }
+        if (!coords && cab_reg) {
+          const searchRes = await apiClient(
+            "GET",
+            `/fleet/search-operator?registration_no=${encodeURIComponent(
+              cab_reg
+            )}`
+          );
+          const searchedCab = searchRes?.data?.cab_details;
+          if (searchedCab) {
+            cab = searchedCab;
+            coords = extractCoords(searchedCab);
+          }
+        }
+        if (!coords && cab_id) {
+          const fallbackRes = await apiClient(
+            "GET",
+            `/one_time_cabs/oneTimeDetails/${cab_id}`
+          );
+          if (
+            (fallbackRes?.status || fallbackRes?.success) &&
+            fallbackRes?.data
+          ) {
+            const fallbackCab = fallbackRes.data;
+            const fallbackCoords = extractCoords(fallbackCab);
+            if (!cab || fallbackCoords) {
+              cab = fallbackCab;
+              coords = fallbackCoords;
+            }
+          }
         }
       } else {
-        url = `/one_time_cabs/oneTimeDetails/${cab_id}`;
-        const res = await apiClient("GET", url);
-        if (res.status && res.success) {
-          // const cabArr = res.data;
-          const cab = res.data; //cabArr.find(cab=> cab.id === cab_id);
-          const coordinates = cab.cab_gps_data?.coordinates;
-          await handleMapInit(cab, coordinates);
+        if (cab_id) {
+          const res = await apiClient(
+            "GET",
+            `/one_time_cabs/oneTimeDetails/${cab_id}`
+          );
+          if ((res?.status || res?.success) && res?.data) {
+            cab = res.data;
+            coords = extractCoords(cab);
+          }
+        }
+        if (!coords && cab_reg) {
+          const searchRes = await apiClient(
+            "GET",
+            `/fleet/search-operator?registration_no=${encodeURIComponent(
+              cab_reg
+            )}`
+          );
+          const searchedCab = searchRes?.data?.cab_details;
+          if (searchedCab) {
+            const searchedCoords = extractCoords(searchedCab);
+            if (!cab || searchedCoords) {
+              cab = searchedCab;
+              coords = searchedCoords;
+            }
+          }
         }
       }
+
+      setLiveCabData(cab);
+      setLiveCabCoords(coords);
     } catch (e) {
-    } finally {
+      console.error("Failed to fetch cab location:", e);
     }
-  }, [cabServiceData?.cabDetails, rideDetails]);
+  }, [cabServiceData?.cabDetails]);
+
+  const handleRefresh = () => {
+    fetchCabById().finally(() => {});
+  };
 
   const checkOnTime = () => {
     if (distance && time) {
@@ -582,15 +491,20 @@ const RideDetailsPage = ({
   };
 
   useEffect(() => {
-    function init() {
-      if (cabServiceData?.cabDetails) {
-        const cabId = cabServiceData?.cabDetails?.cab_id;
-        if (cabId) fetchCabById();
-        else handleMapInit();
-      }
+    if (
+      cabServiceData?.cabDetails?.cab_id ||
+      cabServiceData?.cabDetails?.cab_reg
+    ) {
+      fetchCabById();
+    } else {
+      setLiveCabData(null);
+      setLiveCabCoords(null);
     }
-    init();
-  }, [cabServiceData, fetchCabById]);
+  }, [
+    cabServiceData?.cabDetails?.cab_id,
+    cabServiceData?.cabDetails?.cab_reg,
+    fetchCabById,
+  ]);
 
 
 const ALLOWED_ADMIN_IDS = [1, 3, 36, 19, 20, 23, 6];
@@ -966,22 +880,30 @@ const canEditFareSummary =
                                     </h2>
                                 </div> */}
                 <div className="w-full rounded-md overflow-hidden border">
-                  <div className="min-h-96 w-full relative" id="map">
-                    <div className="absolute top-2 right-5 z-10 bg-white px-4 py-2 rounded-full flex gap-2 items-center">
-                      <div className="flex flex-col text-green-700 font-bold text-lg">
-                        {`Arrival: ${moment()
-                          .add(time, "hours")
-                          .format("hh:mm A")}`}{" "}
+                  <LiveRideMap
+                    rideDetails={rideDetails}
+                    cabData={liveCabData}
+                    cabCoords={liveCabCoords}
+                    cabTypeFallback={cabServiceData?.cabDetails?.cab_type}
+                    hasAssignedCab={Boolean(cabServiceData?.cabDetails?.cab_id)}
+                    onRouteMetrics={handleRouteMetrics}
+                    overlay={
+                      <div className="absolute top-2 right-5 z-10 bg-white px-4 py-2 rounded-full flex gap-2 items-center shadow">
+                        <div className="flex flex-col text-green-700 font-bold text-lg">
+                          {`Arrival: ${moment()
+                            .add(time, "hours")
+                            .format("hh:mm A")}`}{" "}
+                        </div>
+                        <div
+                          className={`flex flex-col font-semibold text-lg ${
+                            checkOnTime() ? "text-green-700 " : "text-red-700 "
+                          }`}
+                        >
+                          {`${checkOnTime() ? "On Time" : "Delayed"}`}{" "}
+                        </div>
                       </div>
-                      <div
-                        className={`flex flex-col font-semibold text-lg ${
-                          checkOnTime() ? "text-green-700 " : "text-red-700 "
-                        }`}
-                      >
-                        {`${checkOnTime() ? "On Time" : "Delayed"}`}{" "}
-                      </div>
-                    </div>
-                  </div>
+                    }
+                  />
                 </div>
                 <div className="mt-3 flex items-center justify-between text-sm text-gray-600 dark:text-gray-300">
                   {/* <span>Last updated: {lastUpdated}</span> */}
